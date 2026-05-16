@@ -1,14 +1,17 @@
-"""Build la_vocab_deck.apkg from the 100 curated LA-life vocabulary entries."""
+"""Build la_vocab_deck.apkg containing two sub-decks of LA-life vocabulary."""
 import urllib.parse
 from pathlib import Path
 
 import genanki
 
 from words import WORDS
+from words_advanced import WORDS_ADVANCED
 
-DECK_ID = 2059400110
 MODEL_ID = 1607392319
-DECK_NAME = "LA Life – Intermediate English"
+INTERMEDIATE_DECK_ID = 2059400110
+ADVANCED_DECK_ID = 2059400111
+INTERMEDIATE_NAME = "LA Life::Intermediate (B1–B2)"
+ADVANCED_NAME = "LA Life::Advanced (B2–C1)"
 OUTPUT_FILE = Path(__file__).parent.parent / "la_vocab_deck.apkg"
 
 
@@ -182,9 +185,9 @@ MODEL = genanki.Model(
 )
 
 
-def build() -> Path:
-    deck = genanki.Deck(DECK_ID, DECK_NAME)
-    for entry in WORDS:
+def build_deck(deck_id: int, name: str, entries: list, guid_namespace: str) -> genanki.Deck:
+    deck = genanki.Deck(deck_id, name)
+    for entry in entries:
         img = image_url_for(entry["image_query"])
         note = genanki.Note(
             model=MODEL,
@@ -198,14 +201,27 @@ def build() -> Path:
                 entry["tip"],
                 img,
             ],
-            guid=genanki.guid_for(entry["word"], "la-life-intermediate"),
+            guid=genanki.guid_for(entry["word"], guid_namespace),
         )
         deck.add_note(note)
+    return deck
 
-    genanki.Package(deck).write_to_file(str(OUTPUT_FILE))
+
+def build() -> Path:
+    intermediate = build_deck(
+        INTERMEDIATE_DECK_ID, INTERMEDIATE_NAME, WORDS, "la-life-intermediate"
+    )
+    advanced = build_deck(
+        ADVANCED_DECK_ID, ADVANCED_NAME, WORDS_ADVANCED, "la-life-advanced"
+    )
+    genanki.Package([intermediate, advanced]).write_to_file(str(OUTPUT_FILE))
     return OUTPUT_FILE
 
 
 if __name__ == "__main__":
     path = build()
-    print(f"Wrote {path} ({path.stat().st_size:,} bytes, {len(WORDS)} cards)")
+    total = len(WORDS) + len(WORDS_ADVANCED)
+    print(
+        f"Wrote {path} ({path.stat().st_size:,} bytes, "
+        f"{total} cards across 2 sub-decks)"
+    )
