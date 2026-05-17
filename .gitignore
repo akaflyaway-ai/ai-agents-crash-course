@@ -20,3 +20,6 @@ build/
 .cache/
 
 /Dockerfile
+
+# Locally generated Anki media — regenerated on every build
+la_vocab/media_cache/

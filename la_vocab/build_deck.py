@@ -1,17 +1,21 @@
-"""Build la_vocab_deck.apkg containing two sub-decks of LA-life vocabulary."""
+"""Build la_vocab_deck.apkg containing three sub-decks of LA-life vocabulary."""
 import urllib.parse
 from pathlib import Path
 
 import genanki
 
+from generate_images import generate_all, safe_filename
 from words import WORDS
 from words_advanced import WORDS_ADVANCED
+from words_mastery import WORDS_MASTERY
 
 MODEL_ID = 1607392319
 INTERMEDIATE_DECK_ID = 2059400110
 ADVANCED_DECK_ID = 2059400111
+MASTERY_DECK_ID = 2059400112
 INTERMEDIATE_NAME = "LA Life::Intermediate (B1–B2)"
 ADVANCED_NAME = "LA Life::Advanced (B2–C1)"
+MASTERY_NAME = "LA Life::Mastery (C1)"
 OUTPUT_FILE = Path(__file__).parent.parent / "la_vocab_deck.apkg"
 
 
@@ -185,10 +189,18 @@ MODEL = genanki.Model(
 )
 
 
-def build_deck(deck_id: int, name: str, entries: list, guid_namespace: str) -> genanki.Deck:
+def build_deck(deck_id: int, name: str, entries: list, guid_namespace: str,
+               image_resolver=None) -> genanki.Deck:
+    """Build a sub-deck.
+
+    image_resolver(entry) -> str returns the value placed in the ImageURL
+    field. Defaults to a remote Pollinations URL; pass a local-filename
+    resolver for decks whose images are embedded as media.
+    """
+    if image_resolver is None:
+        image_resolver = lambda e: image_url_for(e["image_query"])
     deck = genanki.Deck(deck_id, name)
     for entry in entries:
-        img = image_url_for(entry["image_query"])
         note = genanki.Note(
             model=MODEL,
             fields=[
@@ -199,7 +211,7 @@ def build_deck(deck_id: int, name: str, entries: list, guid_namespace: str) -> g
                 entry["definition"],
                 entry["example"],
                 entry["tip"],
-                img,
+                image_resolver(entry),
             ],
             guid=genanki.guid_for(entry["word"], guid_namespace),
         )
@@ -214,14 +226,29 @@ def build() -> Path:
     advanced = build_deck(
         ADVANCED_DECK_ID, ADVANCED_NAME, WORDS_ADVANCED, "la-life-advanced"
     )
-    genanki.Package([intermediate, advanced]).write_to_file(str(OUTPUT_FILE))
+
+    # Mastery (C1): generate stylized images locally and embed them as
+    # media so the deck works fully offline. The ImageURL field stores
+    # just the filename — Anki resolves it from the deck's media folder.
+    image_paths = generate_all(WORDS_MASTERY)
+    mastery = build_deck(
+        MASTERY_DECK_ID,
+        MASTERY_NAME,
+        WORDS_MASTERY,
+        "la-life-mastery",
+        image_resolver=lambda e: safe_filename(e["word"]),
+    )
+
+    pkg = genanki.Package([intermediate, advanced, mastery])
+    pkg.media_files = [str(p) for p in image_paths.values()]
+    pkg.write_to_file(str(OUTPUT_FILE))
     return OUTPUT_FILE
 
 
 if __name__ == "__main__":
     path = build()
-    total = len(WORDS) + len(WORDS_ADVANCED)
+    total = len(WORDS) + len(WORDS_ADVANCED) + len(WORDS_MASTERY)
     print(
         f"Wrote {path} ({path.stat().st_size:,} bytes, "
-        f"{total} cards across 2 sub-decks)"
+        f"{total} cards across 3 sub-decks)"
     )
