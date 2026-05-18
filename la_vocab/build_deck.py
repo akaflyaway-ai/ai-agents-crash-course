@@ -34,9 +34,10 @@ CSS = """
     color: #1c1c1e;
     background: #fafafa;
     text-align: center;
-    padding: 24px 16px;
-    line-height: 1.45;
+    padding: 28px 20px;
+    line-height: 1.55;
 }
+/* Front */
 .word {
     font-size: 56px;
     font-weight: 800;
@@ -55,84 +56,62 @@ CSS = """
     box-shadow: 0 6px 18px rgba(0,0,0,0.15);
     object-fit: cover;
 }
-hr {
+/* Back */
+.back {
+    text-align: left;
+    max-width: 560px;
+    margin: 0 auto;
+}
+.header {
+    text-align: center;
+    margin: 0 0 24px;
+}
+.word-small {
+    display: block;
+    font-size: 30px;
+    font-weight: 700;
+    color: #0a0a0a;
+    margin-bottom: 6px;
+}
+.meta {
+    font-size: 14px;
+    color: #777;
+}
+.meta .ipa {
+    font-family: "Charis SIL", "Doulos SIL", "DejaVu Sans", "Lucida Sans Unicode", serif;
+}
+.meta .pos {
+    font-style: italic;
+}
+.definition {
+    font-size: 19px;
+    color: #1c1c1e;
+    margin: 0 0 4px;
+}
+hr.divider {
     border: none;
     border-top: 1px solid #d8d8d8;
     margin: 22px auto;
-    width: 70%;
-}
-.back {
-    text-align: left;
-    max-width: 540px;
-    margin: 0 auto;
-    font-size: 18px;
-}
-.row { margin: 10px 0; }
-.label {
-    display: inline-block;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.7px;
-    text-transform: uppercase;
-    color: #fff;
-    background: #b04a2f;
-    padding: 3px 9px;
-    border-radius: 999px;
-    margin-right: 8px;
-    vertical-align: middle;
-}
-.ipa {
-    font-family: "Charis SIL", "Doulos SIL", "DejaVu Sans", "Lucida Sans Unicode", serif;
-    font-size: 22px;
-    color: #2a2a2a;
-}
-.easy {
-    font-size: 18px;
-    color: #555;
-    font-style: italic;
-}
-.pos {
-    display: inline-block;
-    font-size: 13px;
-    font-weight: 600;
-    color: #b04a2f;
-    background: #fdecd6;
-    padding: 2px 10px;
-    border-radius: 6px;
-    margin-top: 4px;
-}
-.definition {
-    font-size: 18px;
-    color: #1c1c1e;
+    width: 56px;
 }
 .example {
     font-size: 17px;
-    background: #fff;
-    border-left: 4px solid #e08a3c;
-    padding: 10px 14px;
-    border-radius: 6px;
     color: #2a2a2a;
-    font-style: italic;
+    margin: 0 0 22px;
 }
 .tip {
-    font-size: 15px;
-    color: #555;
-    background: #f1f1f1;
-    padding: 10px 14px;
-    border-radius: 6px;
+    font-size: 14px;
+    color: #888;
 }
-
-/* Dark-mode adjustments for Anki's night mode */
+/* Night mode */
 .nightMode.card { background: #1c1c1e; color: #f2f2f2; }
 .nightMode .word { color: #ffffff; }
-.nightMode hr { border-top-color: #3a3a3a; }
-.nightMode .example { background: #2a2a2a; color: #f0f0f0; border-left-color: #e08a3c; }
-.nightMode .tip { background: #2a2a2a; color: #d0d0d0; }
-.nightMode .ipa { color: #f0f0f0; }
-.nightMode .easy { color: #b0b0b0; }
-.nightMode .pos { background: #3a2a1a; color: #f0b070; }
+.nightMode .word-small { color: #ffffff; }
+.nightMode .meta { color: #aaa; }
 .nightMode .definition { color: #f0f0f0; }
-.nightMode .label { background: #c4633f; }
+.nightMode .example { color: #d8d8d8; }
+.nightMode .tip { color: #888; }
+.nightMode hr.divider { border-top-color: #3a3a3a; }
 """
 
 QFMT = """
@@ -141,27 +120,19 @@ QFMT = """
 """
 
 AFMT = """
-{{FrontSide}}
-<hr>
 <div class="back">
-  <div class="row">
-    <span class="label">Pron.</span>
-    <span class="ipa">{{IPA}}</span>
-    &nbsp;&nbsp;<span class="easy">"{{EasyPronunciation}}"</span>
+  <div class="header">
+    <span class="word-small">{{Word}}</span>
+    <span class="meta">
+      <span class="ipa">{{IPA}}</span>
+      &nbsp;·&nbsp; "{{EasyPronunciation}}"
+      &nbsp;·&nbsp; <span class="pos">{{PartOfSpeech}}</span>
+    </span>
   </div>
-  <div class="row"><span class="pos">{{PartOfSpeech}}</span></div>
-  <div class="row">
-    <span class="label">Meaning</span>
-    <span class="definition">{{Definition}}</span>
-  </div>
-  <div class="row">
-    <span class="label">In LA</span>
-    <div class="example">{{Example}}</div>
-  </div>
-  <div class="row">
-    <span class="label">Tip</span>
-    <div class="tip">{{MemoryTip}}</div>
-  </div>
+  <div class="definition">{{Definition}}</div>
+  <hr class="divider">
+  <div class="example">{{Example}}</div>
+  <div class="tip">Tip — {{MemoryTip}}</div>
 </div>
 """
 

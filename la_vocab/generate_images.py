@@ -58,26 +58,35 @@ def fit_font(text, max_width, max_size, font_path=BOLD):
 
 
 def draw_card(word: str, pos: str, category: str) -> Image.Image:
+    """Render a themed tile for the back-up visual of a mastery card.
+
+    The word itself is NOT drawn — the card template already renders
+    {{Word}} as live text above this image. This tile is a colored
+    category cue (gradient + theme glyph + category name + POS chip).
+    """
     top, bottom, glyph = PALETTES.get(category, PALETTES["misc"])
     img = gradient(top, bottom)
-    d = ImageDraw.Draw(img, "RGBA")
 
-    # Soft dark vignette to make text pop
-    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    od.rectangle((0, 0, W, H), fill=(0, 0, 0, 40))
+    # Soft dark vignette to make foreground elements pop
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 35))
     img.paste(overlay, (0, 0), overlay)
     d = ImageDraw.Draw(img, "RGBA")
 
-    # Decorative glyph, faint, top-right
-    glyph_font = ImageFont.truetype(BOLD, 220)
+    # Large centered glyph, faint
+    glyph_font = ImageFont.truetype(BOLD, 300)
     gb = glyph_font.getbbox(glyph)
-    d.text(
-        (W - (gb[2] - gb[0]) - 30, -40),
-        glyph,
-        font=glyph_font,
-        fill=(255, 255, 255, 35),
-    )
+    gw, gh = gb[2] - gb[0], gb[3] - gb[1]
+    gx = (W - gw) // 2 - gb[0]
+    gy = (H - gh) // 2 - gb[1] - 20
+    d.text((gx, gy), glyph, font=glyph_font, fill=(255, 255, 255, 60))
+
+    # Category name in small caps, centered below glyph
+    cat_label = category.upper().replace("LACOLOR", "LA COLOR").replace("REALESTATE", "REAL ESTATE")
+    cat_font = ImageFont.truetype(BOLD, 22)
+    cb = cat_font.getbbox(cat_label)
+    cx = (W - (cb[2] - cb[0])) // 2
+    d.text((cx + 4, H - 110 + 1), cat_label, font=cat_font, fill=(0, 0, 0, 90))
+    d.text((cx, H - 110), cat_label, font=cat_font, fill=(255, 255, 255, 235))
 
     # POS chip, top-left
     pos_label = pos.upper().split(" / ")[0].split(" ")[0]
@@ -92,22 +101,12 @@ def draw_card(word: str, pos: str, category: str) -> Image.Image:
     )
     d.text((28 + pad_x, 28 + pad_y - 2), pos_label, font=pos_font, fill=(20, 20, 20, 255))
 
-    # Word, centered, fit-to-width
-    word_font = fit_font(word, max_width=W - 80, max_size=110)
-    wb = word_font.getbbox(word)
-    ww, wh = wb[2] - wb[0], wb[3] - wb[1]
-    wx = (W - ww) // 2 - wb[0]
-    wy = (H - wh) // 2 - wb[1] - 10
-    # Drop shadow
-    d.text((wx + 3, wy + 3), word, font=word_font, fill=(0, 0, 0, 140))
-    d.text((wx, wy), word, font=word_font, fill=(255, 255, 255, 255))
-
     # Footer
-    footer_font = ImageFont.truetype(REG, 18)
+    footer_font = ImageFont.truetype(REG, 16)
     footer = "LA LIFE · MASTERY · C1"
     fb = footer_font.getbbox(footer)
     fx = (W - (fb[2] - fb[0])) // 2
-    d.text((fx, H - 38), footer, font=footer_font, fill=(255, 255, 255, 180))
+    d.text((fx, H - 40), footer, font=footer_font, fill=(255, 255, 255, 170))
 
     return img
 
