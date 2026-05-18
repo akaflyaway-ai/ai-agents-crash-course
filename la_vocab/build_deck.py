@@ -1,15 +1,16 @@
 """Build la_vocab_deck.apkg containing three sub-decks of LA-life vocabulary."""
-import urllib.parse
 from pathlib import Path
 
 import genanki
 
-from generate_images import generate_all, safe_filename
+from pictographs import pictograph_for
 from words import WORDS
 from words_advanced import WORDS_ADVANCED
 from words_mastery import WORDS_MASTERY
 
-MODEL_ID = 1607392319
+# Bumped model ID so Anki re-imports the new field layout instead of
+# trying to map old "ImageURL" cards onto the new "Pictograph" field.
+MODEL_ID = 1607392320
 INTERMEDIATE_DECK_ID = 2059400110
 ADVANCED_DECK_ID = 2059400111
 MASTERY_DECK_ID = 2059400112
@@ -17,15 +18,6 @@ INTERMEDIATE_NAME = "LA Life::Intermediate (B1–B2)"
 ADVANCED_NAME = "LA Life::Advanced (B2–C1)"
 MASTERY_NAME = "LA Life::Mastery (C1)"
 OUTPUT_FILE = Path(__file__).parent.parent / "la_vocab_deck.apkg"
-
-
-def image_url_for(query: str) -> str:
-    """Pollinations.ai generates a photorealistic image for the query on demand."""
-    prompt = urllib.parse.quote(query, safe="")
-    return (
-        f"https://image.pollinations.ai/prompt/{prompt}"
-        f"?width=640&height=480&nologo=true&model=flux"
-    )
 
 
 CSS = """
@@ -45,17 +37,13 @@ CSS = """
     margin: 8px 0 20px;
     color: #0a0a0a;
 }
-.image {
-    margin: 16px auto 8px;
-    max-width: 90%;
+.pictograph {
+    font-size: 140px;
+    line-height: 1;
+    margin: 28px auto 16px;
+    user-select: none;
 }
-.image img {
-    max-width: 100%;
-    max-height: 360px;
-    border-radius: 14px;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.15);
-    object-fit: cover;
-}
+.pictograph:empty { display: none; }
 /* Back */
 .back {
     text-align: left;
@@ -116,7 +104,7 @@ hr.divider {
 
 QFMT = """
 <div class="word">{{Word}}</div>
-<div class="image"><img src="{{ImageURL}}" onerror="this.style.display='none'"></div>
+<div class="pictograph">{{Pictograph}}</div>
 """
 
 AFMT = """
@@ -147,7 +135,7 @@ MODEL = genanki.Model(
         {"name": "Definition"},
         {"name": "Example"},
         {"name": "MemoryTip"},
-        {"name": "ImageURL"},
+        {"name": "Pictograph"},
     ],
     templates=[
         {
@@ -160,16 +148,7 @@ MODEL = genanki.Model(
 )
 
 
-def build_deck(deck_id: int, name: str, entries: list, guid_namespace: str,
-               image_resolver=None) -> genanki.Deck:
-    """Build a sub-deck.
-
-    image_resolver(entry) -> str returns the value placed in the ImageURL
-    field. Defaults to a remote Pollinations URL; pass a local-filename
-    resolver for decks whose images are embedded as media.
-    """
-    if image_resolver is None:
-        image_resolver = lambda e: image_url_for(e["image_query"])
+def build_deck(deck_id: int, name: str, entries: list, guid_namespace: str) -> genanki.Deck:
     deck = genanki.Deck(deck_id, name)
     for entry in entries:
         note = genanki.Note(
@@ -182,7 +161,7 @@ def build_deck(deck_id: int, name: str, entries: list, guid_namespace: str,
                 entry["definition"],
                 entry["example"],
                 entry["tip"],
-                image_resolver(entry),
+                pictograph_for(entry["word"]),
             ],
             guid=genanki.guid_for(entry["word"], guid_namespace),
         )
@@ -197,22 +176,14 @@ def build() -> Path:
     advanced = build_deck(
         ADVANCED_DECK_ID, ADVANCED_NAME, WORDS_ADVANCED, "la-life-advanced"
     )
-
-    # Mastery (C1): generate stylized images locally and embed them as
-    # media so the deck works fully offline. The ImageURL field stores
-    # just the filename — Anki resolves it from the deck's media folder.
-    image_paths = generate_all(WORDS_MASTERY)
     mastery = build_deck(
-        MASTERY_DECK_ID,
-        MASTERY_NAME,
-        WORDS_MASTERY,
-        "la-life-mastery",
-        image_resolver=lambda e: safe_filename(e["word"]),
+        MASTERY_DECK_ID, MASTERY_NAME, WORDS_MASTERY, "la-life-mastery"
     )
 
-    pkg = genanki.Package([intermediate, advanced, mastery])
-    pkg.media_files = [str(p) for p in image_paths.values()]
-    pkg.write_to_file(str(OUTPUT_FILE))
+    # No media_files — pictographs are inline text. The .apkg ships
+    # without any embedded images, sidestepping Anki's missing-image
+    # warnings entirely.
+    genanki.Package([intermediate, advanced, mastery]).write_to_file(str(OUTPUT_FILE))
     return OUTPUT_FILE
 
 
