@@ -34,6 +34,8 @@ UA = "LA-Vocab-Anki/1.0 (personal study deck)"
 FORVO_KEY = os.environ.get("FORVO_KEY", "").strip()
 FORVO_HOST_ENV = os.environ.get("FORVO_HOST", "").strip()
 USE_COMMONS = os.environ.get("NO_COMMONS", "") != "1"
+USE_TTS = os.environ.get("NO_TTS", "") != "1"          # neural-TTS fallback
+TTS_VOICE = os.environ.get("TTS_VOICE", "en-US-AriaNeural")
 FORVO_HOSTS = [FORVO_HOST_ENV] if FORVO_HOST_ENV else [
     "apicommercial.forvo.com",  # paid keys
     "apifree.forvo.com",        # free keys
@@ -128,13 +130,52 @@ def from_commons(word: str) -> bytes | None:
     return None
 
 
+def from_tts(word: str) -> bytes | None:
+    """Neural-TTS fallback (synthetic). Tries edge-tts, then gTTS.
+
+    Used only for words/phrases that have no human recording, so the deck
+    reaches full coverage. Voices everywhere else stay human.
+    """
+    if not USE_TTS:
+        return None
+    # 1) edge-tts: Microsoft neural voices, very natural, free
+    try:
+        import asyncio
+        import edge_tts
+        tmp = tempfile.mktemp(suffix=".mp3")
+
+        async def _go():
+            await edge_tts.Communicate(word, TTS_VOICE).save(tmp)
+
+        asyncio.run(_go())
+        data = open(tmp, "rb").read()
+        os.remove(tmp)
+        if data:
+            return data
+    except Exception:  # noqa: BLE001 - fall through to gTTS
+        pass
+    # 2) gTTS: Google TTS, decent, free
+    try:
+        from gtts import gTTS
+        tmp = tempfile.mktemp(suffix=".mp3")
+        gTTS(word, lang="en", tld="com").save(tmp)  # tld=com -> US accent
+        data = open(tmp, "rb").read()
+        os.remove(tmp)
+        return data or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 # hook so the routine can be unit-tested offline
 def get_audio(word: str) -> tuple[bytes | None, str]:
     a = from_forvo(word)
     if a:
         return a, "forvo"
     a = from_commons(word)
-    return (a, "commons") if a else (None, "")
+    if a:
+        return a, "commons"
+    a = from_tts(word)
+    return (a, "tts") if a else (None, "")
 
 
 # ----------------------------------------------------------------- apkg editing
@@ -189,36 +230,51 @@ def main() -> None:
         models = json.loads(con.execute("select models from col").fetchone()[0])
         target_mid = add_audio_to_model(models)
         con.execute("update col set models=?", (json.dumps(models),))
+        # index of the Audio field within the target model
+        tgt_model = models[str(target_mid)] if str(target_mid) in models else models[target_mid]
+        audio_ord = [f["name"] for f in tgt_model["flds"]].index("Audio")
 
         media = json.loads(open(os.path.join(work, "media"), encoding="utf-8").read())
         next_idx = (max((int(k) for k in media), default=-1)) + 1
+        name_to_idx = {v: k for k, v in media.items()}
 
         rows = con.execute("select id, mid, flds from notes").fetchall()
-        got = {"forvo": 0, "commons": 0}
+        got = {"forvo": 0, "commons": 0, "tts": 0}
+        kept = 0
         missing = []
         now = int(time.time())
         for nid, mid, flds in rows:
             parts = flds.split(SEP)
             word = parts[0]
-            audio_token = ""
             if str(mid) == str(target_mid):
-                a, src = get_audio(word)
-                if a:
-                    fname = f"la_audio_{slug(word)}.mp3"
-                    with open(os.path.join(work, str(next_idx)), "wb") as fh:
-                        fh.write(a)
-                    media[str(next_idx)] = fname
-                    next_idx += 1
-                    audio_token = f"[sound:{fname}]"
-                    got[src] += 1
-                    print(f"  + {word} ({src})")
+                # pad up to (and including) the Audio slot if it's a fresh deck
+                while len(parts) <= audio_ord:
+                    parts.append("")
+                # idempotent: keep existing audio so re-runs don't re-spend quota
+                if "[sound:" in parts[audio_ord]:
+                    kept += 1
                 else:
-                    missing.append(word)
-                    print(f"  - {word} (no recording)")
-                parts.append(audio_token)  # new Audio field (possibly empty)
+                    a, src = get_audio(word)
+                    if a:
+                        fname = f"la_audio_{slug(word)}.mp3"
+                        if fname in name_to_idx:           # reuse existing media slot
+                            idx = name_to_idx[fname]
+                        else:
+                            idx = str(next_idx)
+                            next_idx += 1
+                            media[idx] = fname
+                            name_to_idx[fname] = idx
+                        with open(os.path.join(work, idx), "wb") as fh:
+                            fh.write(a)
+                        parts[audio_ord] = f"[sound:{fname}]"
+                        got[src] += 1
+                        print(f"  + {word} ({src})")
+                    else:
+                        missing.append(word)
+                        print(f"  - {word} (no recording)")
+                    time.sleep(0.2)  # polite only when we actually hit the network
             con.execute("update notes set flds=?, mod=?, usn=-1 where id=?",
                         (SEP.join(parts), now, nid))
-            time.sleep(0.2)
 
         con.commit()
         con.close()
@@ -231,10 +287,11 @@ def main() -> None:
             for name in os.listdir(work):
                 z.write(os.path.join(work, name), name)
 
-        total = got["forvo"] + got["commons"]
+        total = got["forvo"] + got["commons"] + got["tts"] + kept
         print(f"\nWrote {out_apkg}")
-        print(f"  audio added: {total}/{len(rows)} "
-              f"(forvo: {got['forvo']}, commons: {got['commons']})")
+        print(f"  audio present: {total}/{len(rows)}  "
+              f"(forvo: {got['forvo']}, commons: {got['commons']}, "
+              f"tts: {got['tts']}, kept: {kept})")
         if missing:
             print(f"  still missing {len(missing)}: {', '.join(missing)}")
         print("Import this .apkg into Anki (it updates your existing cards).")
