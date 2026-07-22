@@ -1,23 +1,30 @@
-# American English Pronunciation — Minimal Pairs (Anki Deck)
+# American English Pronunciation (Anki Deck)
 
-A **separate** 200-card deck focused on **pronunciation**, not vocabulary
-meaning. Every card is a **minimal pair** — two words that differ by one tricky
-sound — targeting the contrasts that are hardest for many learners:
+A **separate** 218-card deck focused on **pronunciation**, not vocabulary
+meaning. 200 cards are **minimal pairs** — two words that differ by one tricky
+sound — plus an 18-card **Vowels & Diphthongs** section. Targeted contrasts:
 
 R/L · F/P · B/V · V/W · TH (θ and ð) · long/short E (iː/ɪ) · A/E (æ/ɛ) ·
 Ah/Uh (ɑ/ʌ) · Z/S · S/SH · CH/SH · J/Y · N/NG · final-consonant voicing ·
-other key vowels (oʊ/ɔ, ʊ/uː).
+key vowels & diphthongs (eɪ, aɪ, ɔɪ, aʊ, oʊ, ɝ, ə, …).
+
+Every card shows an **articulation diagram** (inline SVG, no internet needed):
+- **consonants** → a side-view **mouth profile** with tongue position + lip
+  shape and a voiced/quiet badge;
+- **vowels** → the **IPA vowel chart** (tongue height × backness) with the vowel
+  plotted, and an **arrow** for diphthongs (start → end).
 
 **Front:** the pair (e.g. **right ↔ light**) + the sound label; both words'
 human audio play so you hear the difference — then say both.
-**Back:** each word's **IPA** + **easy respelling**, a **mouth/tongue tip**, and
-a **practice phrase**.
+**Back:** the articulation diagram, each word's **IPA** + **easy respelling**, a
+**mouth/tongue tip**, and a **practice phrase**.
 
 ## Files
 - `american_pronunciation.apkg` — the built deck (no audio yet). Import to try it.
-- `cards.json` — editable source of all 200 pairs.
-- `generate_deck.py` — rebuilds the `.apkg` from `cards.json`.
-- `add_pron_audio.py` — fetches human audio for BOTH words of each pair.
+- `cards.json` — editable source of all 218 cards.
+- `diagrams.py` — builds the SVG articulation diagrams from each Sound label.
+- `generate_deck.py` — rebuilds the `.apkg` from `cards.json` (+ diagrams).
+- `add_pron_audio.py` — fetches human audio for BOTH words of each card.
 
 ## Import
 Anki → **File ▸ Import** → `american_pronunciation.apkg`. It appears as its own

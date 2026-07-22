@@ -21,6 +21,8 @@ import re
 
 import genanki
 
+from diagrams import articulation_for
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CARDS_PATH = os.path.join(HERE, "cards.json")
 OUT_PATH = os.path.join(HERE, "american_pronunciation.apkg")
@@ -36,6 +38,7 @@ MODEL = genanki.Model(
         {"name": "Word"}, {"name": "WordIPA"}, {"name": "WordResp"},
         {"name": "Pair"}, {"name": "PairIPA"}, {"name": "PairResp"},
         {"name": "Sound"}, {"name": "Tip"}, {"name": "Phrase"},
+        {"name": "Articulation"},
         {"name": "WordAudio"}, {"name": "PairAudio"},
     ],
     templates=[{
@@ -54,6 +57,7 @@ MODEL = genanki.Model(
 {{FrontSide}}
 <hr>
 <div class="back">
+  <div class="artic">{{Articulation}}</div>
   <div class="entry">
     <span class="w">{{Word}}</span>
     <span class="ipa">{{WordIPA}}</span>
@@ -90,6 +94,9 @@ hr { border: none; border-top: 1px solid #d8d8d8; margin: 22px auto; width: 70%;
 .tip { font-size: 15px; color: #333; background: #eef3f9; border-left: 4px solid #2f6db0;
     padding: 10px 14px; border-radius: 6px; margin-top: 16px; }
 .phrase { font-size: 16px; color: #444; font-style: italic; margin-top: 10px; }
+.artic { text-align: center; margin: 4px 0 14px; }
+.artic-wrap svg { background: #fff; border: 1px solid #eee; border-radius: 10px; margin: 2px; }
+.nightMode .artic-wrap svg { background: #f3f3f3; }
 .nightMode.card { background: #1c1c1e; color: #f2f2f2; }
 .nightMode .pair { color: #ffffff; }
 .nightMode hr { border-top-color: #3a3a3a; }
@@ -117,9 +124,10 @@ def main() -> None:
                 c["word"], c["word_ipa"], c["word_resp"],
                 c["pair"], c["pair_ipa"], c["pair_resp"],
                 c["sound"], c["tip"], c["phrase"],
+                articulation_for(c["sound"]),
                 "", "",  # WordAudio, PairAudio -> filled by add_pron_audio.py
             ],
-            tags=[slug(c["sound"].split("—")[0])],
+            tags=[slug(c.get("section", "Minimal Pairs")), slug(c["sound"].split("—")[0])],
             guid=genanki.guid_for("pron_" + slug(c["word"] + "_" + c["pair"])),
         )
         deck.add_note(note)
